@@ -1,0 +1,12 @@
+# Referência de Código
+
+```{eval-rst}
+.. automodule:: src.baseline
+   :members: export_baseline_artifacts, run_baseline
+
+.. automodule:: src.hpo
+   :members: suggest_params, study_signature, export_hpo_traces, export_study
+
+.. automodule:: src.analytics
+   :members: generate_study_plots, plot_baseline_vs_hpo
+```

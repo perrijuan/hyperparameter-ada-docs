@@ -1,0 +1,38 @@
+# Baseline de Inferência e MLflow Traces
+
+O serviço `baseline` (`src/baseline.py`) executa a inferência do modelo base (`unsloth/Qwen3-0.6B` quantizado em 4-bit, sem adaptadores LoRA) sobre o mesmo conjunto de validação usado pelo HPO, garantindo comparação justa com o modelo ajustado.
+
+## Isolamento de Saídas
+
+Todas as saídas do baseline ficam restritas a `resultados/baseline/` e nunca se misturam aos diretórios de fine-tuning (`resultados/hpo/<study>/`) nem aos gráficos comparativos (`resultados/comparativo/`):
+
+| Arquivo | Descrição |
+| :--- | :--- |
+| `resultados/baseline/baseline_traces.csv` | Contrato tabular com prompts, respostas, contagem de tokens, latência e throughput |
+| `resultados/baseline/baseline_summary.json` | Médias agregadas (`avg_latency_s`, `avg_tokens_per_sec`, `avg_output_tokens`) e `mlflow_run_id` |
+| `resultados/baseline/baseline_predictions.json` | Predições estruturadas em JSON (também enviadas como tabela ao MLflow) |
+
+## Contrato de Colunas (`baseline_traces.csv` e `hpo_traces.csv`)
+
+Ambos os estágios exportam exatamente o mesmo esquema de colunas para consumo direto pelo `src/analytics.py`:
+
+* `sample_id`: índice sequencial da amostra de validação.
+* `question`: pergunta enviada ao modelo.
+* `expected_answer`: resposta de referência do dataset.
+* `generated_answer`: resposta gerada pelo modelo.
+* `input_tokens`: número de tokens do prompt de entrada.
+* `output_tokens`: número de tokens gerados.
+* `latency_s`: tempo de inferência em segundos.
+* `tokens_per_sec`: vazão de geração ($	ext{tokens/s}$).
+
+## Rastreamento no MLflow
+
+* Cada chamada de inferência é decorada com `@mlflow.trace(name="baseline_llm_inference", span_type="LLM")`, populando a aba **Traces** do experimento `ada-baseline-inference`.
+* Na etapa seguinte (`hpo`), o melhor trial exporta `resultados/hpo/<study>/hpo_traces.csv`, lê `resultados/baseline/baseline_summary.json` e registra automaticamente os deltas `delta_latency_s` e `delta_tokens_per_sec` no MLflow e em `best_params.json`.
+
+## Execução Isolada
+
+```bash
+docker compose up -d mlflow
+docker compose run --rm baseline python -m src.baseline --output-dir /workspace/resultados/baseline
+```

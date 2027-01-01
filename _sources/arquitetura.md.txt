@@ -1,0 +1,27 @@
+# Arquitetura de 4 Serviços (RTX 3060)
+
+Fluxo encadeado via `docker compose up`: **`mlflow` → `baseline` → `hpo` → `analytics`**.
+
+| Container | Serviço | Hardware | Função | Saída |
+| :--- | :--- | :--- | :--- | :--- |
+| **MLOps (`ada-mlops`)** | `mlflow` | CPU leve (porta `5000`) | Servidor HTTP MLflow (métricas, Traces e Artifacts) | `mlops/mlflow.db`, `mlops/mlartifacts/` |
+| **Baseline (`ada-baseline`)** | `baseline` | RTX 3060 (`cu128`, BF16) | `src/baseline.py`: inferência do modelo base (4-bit) com MLflow Traces | `resultados/baseline/` |
+| **HPO (`ada-hpo`)** | `hpo` | RTX 3060 (`cu128`, BF16, `shm 16GB`) | `src/hpo.py`: Optuna (1 subprocesso/trial) + QLoRA 4-bit + delta vs baseline | `resultados/hpo/<study>/` e `pesos_adapters/<study>/` |
+| **Analytics (`ada-analytics`)** | `analytics` | CPU leve | `src/analytics.py`: plots por estudo, comparativo baseline vs HPO, `pytest` e Sphinx | `resultados/hpo/<study>/plots/`, `resultados/comparativo/`, `docs/build/` |
+
+## Separação de Pastas
+
+```text
+├── src/
+│   ├── baseline.py        # Inferência do modelo base com @mlflow.trace (saída isolada)
+│   ├── hpo.py             # Motor Optuna + QLoRA + MLflow + export de hpo_traces.csv
+│   └── analytics.py       # Plots por estudo e comparativo Baseline vs Fine-Tuning
+├── pesos_adapters/<study>/
+│   ├── trial_XXXX/adapter/
+│   └── best_adapter/      # Cópia sincronizada do melhor trial
+├── resultados/
+│   ├── baseline/          # baseline_traces.csv, baseline_summary.json, baseline_predictions.json
+│   ├── hpo/<study>/       # optuna.db, trials.csv, best_params.json, hpo_traces.csv, plots/*.png
+│   └── comparativo/       # baseline_vs_hpo.png, comparativo_resumo.csv
+└── mlops/                 # Banco e artefatos do servidor MLflow
+```

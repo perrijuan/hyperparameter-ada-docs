@@ -1,0 +1,73 @@
+# Resultados — Baseline vs Fine-Tuning (HPO)
+
+Estudo **`qwen3-06b-rtx3060-lite`** (Qwen3-0.6B, QLoRA 4-bit, RTX 3060 6 GiB). Os gráficos abaixo são gerados automaticamente pelo serviço `analytics` a partir de `resultados/` e copiados para `_static` durante o build do Sphinx.
+
+## Comparativo agregado
+
+| Métrica | Baseline | Fine-Tuning (HPO) | Diferença |
+| :--- | ---: | ---: | ---: |
+| Latência média (s) | 1.727 | 1.090 | **-0.637 s (-37%)** |
+| Throughput médio (tokens/s) | 77.36 | 51.62 | -25.74 |
+| Tokens de saída (média) | 128.0 | 46.7 | -81.3 |
+
+Fonte: `resultados/comparativo/comparativo_resumo.csv`.
+
+```{image} /_static/resultados/comparativo/baseline_vs_hpo.png
+:alt: Comparativo Baseline vs Fine-Tuning
+:width: 720
+```
+
+## Melhor configuração encontrada (Optuna)
+
+Melhor trial: **trial_0001** — `eval_loss = 2.560`, `perplexity = 12.94`.
+
+| Hiperparâmetro | Valor |
+| :--- | ---: |
+| `num_train_epochs` | 2 |
+| `learning_rate` | 2.746e-4 |
+| `warmup_ratio` | 0.1098 |
+| `lora_r` | 24 |
+| `lora_alpha_mult` | 1.156 |
+| `gradient_accumulation_steps` | 2 |
+
+Adapter vencedor: `pesos_adapters/qwen3-06b-rtx3060-lite/best_adapter/`.
+
+## Diagnóstico do estudo HPO
+
+```{image} /_static/resultados/hpo/qwen3-06b-rtx3060-lite/plots/best_vs_trials_loss.png
+:alt: Loss do melhor trial vs demais trials
+:width: 720
+```
+
+```{image} /_static/resultados/hpo/qwen3-06b-rtx3060-lite/plots/optimization_history.png
+:alt: Histórico de otimização
+:width: 720
+```
+
+```{image} /_static/resultados/hpo/qwen3-06b-rtx3060-lite/plots/param_importances_fanova.png
+:alt: Importância dos hiperparâmetros (fANOVA)
+:width: 720
+```
+
+```{image} /_static/resultados/hpo/qwen3-06b-rtx3060-lite/plots/perplexity_and_overfitting.png
+:alt: Perplexidade e overfitting
+:width: 720
+```
+
+```{image} /_static/resultados/hpo/qwen3-06b-rtx3060-lite/plots/slice_best_params.png
+:alt: Slice plots dos melhores parâmetros
+:width: 720
+```
+
+```{image} /_static/resultados/hpo/qwen3-06b-rtx3060-lite/plots/vram_and_time_rtx3060.png
+:alt: VRAM e tempo na RTX 3060
+:width: 720
+```
+
+## Como reproduzir
+
+```bash
+docker compose up mlflow baseline hpo analytics
+```
+
+Os PNGs são regenerados a cada execução do serviço `analytics` (`src/analytics.py`) e os documentos Sphinx são recompilados com os números e gráficos mais recentes.

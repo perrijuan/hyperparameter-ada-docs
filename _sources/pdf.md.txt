@@ -1,0 +1,10 @@
+# Versão PDF (LaTeX)
+
+A documentação completa também está disponível em PDF, gerada via **Sphinx → LaTeX → `pdflatex`** (`make -C docs latexpdf`).
+
+```{raw} html
+<iframe src="_static/conteiner-ada-optuna.pdf" width="100%" height="900px" style="border:1px solid #ccc" title="Documentação PDF"></iframe>
+<p><a href="_static/conteiner-ada-optuna.pdf" download>Baixar conteiner-ada-optuna.pdf</a></p>
+```
+
+> **Nota:** o PDF só aparece aqui depois de rodar `make -C docs all` (ou `latexpdf` seguido de `html`) — o build copia `docs/build/latex/conteiner-ada-optuna.pdf` para `_static` antes de gerar o HTML.

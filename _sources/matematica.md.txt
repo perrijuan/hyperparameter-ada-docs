@@ -1,0 +1,53 @@
+# Formulação Matemática (QLoRA, TPE, fANOVA e Baseline)
+
+## QLoRA Dinâmico
+
+$$
+W = W_0 + \frac{\alpha}{r} B A, \qquad B \in \mathbb{R}^{d \times r},\; A \in \mathbb{R}^{r \times k}, \qquad \alpha = \operatorname{round}(r \cdot \gamma)
+$$
+
+## Função Objetivo (SFT Causal) e Generalização
+
+$$
+\mathcal{L}(\theta) = -\frac{1}{T} \sum_{t=1}^{T} \log p_{\theta}(x_t \mid x_{<t})
+$$
+
+A perplexidade e o *overfitting gap* monitorados por trial no MLflow são definidos por:
+
+$$
+\operatorname{PPL} = \exp\bigl(\min(\max(\mathcal{L}, 0), 20)\bigr), \qquad \Delta_{\text{gen}} = \mathcal{L}_{\text{eval}} - \mathcal{L}_{\text{train}}
+$$
+
+## Otimização Bayesiana (Optuna TPE)
+
+$$
+x^* = \arg\max_{x \in \mathcal{X}} \frac{\ell(x)}{g(x)}, \qquad \ell(x)=p(x\mid y<y^*),\; g(x)=p(x\mid y\ge y^*)
+$$
+
+Intervalos em `src/hpo.py`: $\eta \in [5\times 10^{-5}, 3\times 10^{-4}]$ (log), $E \in \{1..5\}$, $\rho_{\text{warm}} \in [0, 0.15]$, $r \in \{8,16,24,32\}$, $\gamma \in [1.0, 2.0]$, $g \in \{2,4,6,8\}$. Com `--extended`: $\lambda \in [10^{-4}, 10^{-1}]$ (log), $p_{\text{drop}} \in [0, 0.1]$, $s \in \{\text{linear}, \text{cosine}\}$.
+
+## Importância fANOVA
+
+$$
+\mathbb{V}[f] = \sum_{u \subseteq \mathcal{P}} \mathbb{V}_u, \qquad I_i = \frac{\mathbb{V}_{\{i\}}}{\mathbb{V}[f]}
+$$
+
+## Métricas de Inferência e Comparativo (Baseline vs. Fine-Tuning)
+
+Para $N$ amostras de validação avaliadas com `do_sample=False`, definem-se a latência média $\bar{L}$ e o throughput médio $\bar{\tau}$:
+
+$$
+\bar{L} = \frac{1}{N} \sum_{i=1}^{N} L_i, \qquad \bar{\tau} = \frac{1}{N} \sum_{i=1}^{N} \frac{T_{\text{out}, i}}{L_i}
+$$
+
+Os deltas registrados pelo `src/hpo.py` no MLflow e plotados pelo `src/analytics.py` em `resultados/comparativo/` são:
+
+$$
+\Delta L = \bar{L}_{\text{HPO}} - \bar{L}_{\text{base}}, \qquad \Delta \tau = \bar{\tau}_{\text{HPO}} - \bar{\tau}_{\text{base}}
+$$
+
+A utilização de memória da GPU RTX 3060 ($16\,\text{GiB}$) em cada trial é acompanhada por:
+
+$$
+U_{\text{VRAM}} = \frac{\operatorname{VRAM}_{\text{pico}}}{\operatorname{VRAM}_{\text{total}}} \times 100\%
+$$

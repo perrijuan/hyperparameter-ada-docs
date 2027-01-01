@@ -1,0 +1,94 @@
+# Deploy & CI/CD — Hugging Face
+
+Este documento descreve o fluxo completo do projeto: **treino local (RTX 3060) → versionamento MLflow → publicação do adapter no HF Hub → inferência → CI/CD de documentação**.
+
+## Pipeline de treino e publicação
+
+```{graphviz}
+digraph pipeline {
+  rankdir=LR;
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=11];
+  edge [fontname="Helvetica", fontsize=10];
+
+  gpu   [label="Treino local\nRTX 3060 (QLoRA 4-bit)", fillcolor="#1F4E79", fontcolor="white"];
+  mlflow[label="MLflow\n(traces, métricas, artifacts)", fillcolor="#2E75B6", fontcolor="white"];
+  adapter[label="pesos_adapters/<study>/\nbest_adapter/", fillcolor="#BDD7EE"];
+  results[label="resultados/\ntrials.csv · plots · comparativo", fillcolor="#BDD7EE"];
+  hub   [label="Hugging Face Hub\nmodelo + adapter + model card", fillcolor="#FFB000", fontcolor="black"];
+  space [label="HF Space / Inference\n(qwen3-06b + LoRA)", fillcolor="#70AD47", fontcolor="white"];
+  docs  [label="Sphinx\nHTML + PDF (LaTeX)", fillcolor="#A5A5A5", fontcolor="white"];
+  hfdocs[label="HF Static Space\ndocumentação pública", fillcolor="#70AD47", fontcolor="white"];
+
+  gpu -> mlflow [label="traces/métricas"];
+  gpu -> adapter [label="melhor trial"];
+  gpu -> results [label="analytics"];
+  adapter -> hub [label="huggingface_hub.upload_folder"];
+  results -> docs [label="gráficos + métricas"];
+  docs -> hfdocs [label="CI: hub-sync"];
+  hub -> space [label="base_model + adapter"];
+}
+```
+
+## CI/CD da documentação (GitHub Actions)
+
+O workflow `.github/workflows/docs-hf.yml` executa a cada push em `main` (e manualmente via `workflow_dispatch`):
+
+```{graphviz}
+digraph cicd {
+  rankdir=TB;
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=11];
+  edge [fontname="Helvetica", fontsize=10];
+
+  push  [label="push / PR / dispatch", fillcolor="#A5A5A5", fontcolor="white"];
+  deps  [label="checkout + Python + TeX Live\n+ Graphviz + requirements-analytics", fillcolor="#BDD7EE"];
+  test  [label="pytest tests/", fillcolor="#BDD7EE"];
+  build [label="make -C docs all\n(html + latexpdf)", fillcolor="#2E75B6", fontcolor="white"];
+  art   [label="artifact: docs-build\n(PDF incluso)", fillcolor="#BDD7EE"];
+  space [label="HF Static Space\nupload_folder(docs/build/html)", fillcolor="#70AD47", fontcolor="white"];
+  model [label="HF Model Repo\nadapter + PDF (opcional)", fillcolor="#FFB000", fontcolor="black"];
+
+  push -> deps -> test -> build -> art;
+  build -> space [label="se HF_SPACE_REPO definido"];
+  build -> model [label="se HF_MODEL_REPO definido"];
+}
+```
+
+## Configuração necessária no GitHub
+
+| Tipo | Nome | Descrição |
+| :--- | :--- | :--- |
+| Secret | `HF_TOKEN` | Token com escopo `write` (HF → Settings → Access Tokens) |
+| Variable | `HF_SPACE_REPO` | Ex.: `seu-usuario/docs-ada-optuna` (Space `sdk: static` já criado) |
+| Variable | `HF_MODEL_REPO` | Ex.: `seu-usuario/qwen3-06b-rtx3060-lite` (opcional, publica adapter + PDF) |
+
+Sem `HF_SPACE_REPO`/`HF_MODEL_REPO` definidos, o workflow ainda roda `pytest` + build HTML/PDF e publica o resultado como **artifact** do GitHub Actions.
+
+## Build local equivalente
+
+```bash
+# Dentro do container analytics (mesmo ambiente do CI):
+docker compose run --rm --no-deps analytics make -C docs all
+
+# Ou direto no host (requer sphinx, furo, myst-parser, graphviz e TeX Live):
+make -C docs all
+```
+
+Saídas:
+
+- `docs/build/html/` — site estático (Furo), com `pdf.html` embutindo o PDF via `<iframe>`.
+- `docs/build/latex/conteiner-ada-optuna.pdf` — manual LaTeX (também copiado para `docs/build/html/_static/` no build `all`).
+- `docs/source/_static/` — assets gerados (PNGs de `resultados/` + PDF), ignorados pelo git.
+
+## Publicação manual no Hugging Face
+
+```bash
+pip install -U "huggingface_hub[cli]"
+
+# Space de documentação (sdk: static)
+hf upload seu-usuario/docs-ada-optuna docs/build/html --repo-type space
+
+# Adapter + PDF no model repo
+hf upload seu-usuario/qwen3-06b-rtx3060-lite \
+  pesos_adapters/qwen3-06b-rtx3060-lite/best_adapter \
+  docs/build/latex/conteiner-ada-optuna.pdf
+```

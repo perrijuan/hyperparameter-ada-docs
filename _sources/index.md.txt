@@ -1,0 +1,18 @@
+# conteiner-ada-optuna
+
+Pipeline containerizado de **Baseline em MLflow Traces**, **HPO QLoRA com Optuna (intervalos)** e **Analytics comparativo** para **RTX 3060 (6 GiB VRAM)**.
+
+Fluxo completo: **`mlflow` → `baseline` → `hpo` → `analytics`**, mantendo saídas isoladas em `resultados/baseline/`, `resultados/hpo/` e `resultados/comparativo/`.
+
+```{toctree}
+:maxdepth: 2
+:caption: Conteúdo
+
+arquitetura
+baseline
+matematica
+resultados
+deploy
+pdf
+api
+```
